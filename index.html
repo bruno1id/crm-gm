@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CRM GM Film</title>
+<meta name="claude:search" content="CRM simples de leads para uma loja de películas automotivas. A equipe cadastra clientes, escolhe a película e o valor, e move cada lead por um funil em colunas: novo, em contato, orçamento, agendado, concluído e perdido. Visual escuro com verde neon, parecido com um quadro kanban tipo Trello ou Pipedrive.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Saira:ital,wght@0,500;0,700;0,800;1,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: oficina premium à noite, direta e rápida de usar no balcão
+   IDEA: o quadro de ordens de serviço pendurado na parede da loja
+   PICTURE: o próprio funil em colunas, com cartões de carro
+   COLOUR+TYPE: grafite, prata e o verde neon da GM Film; Saira itálica + Inter
+   LAYOUT: barra com números do mês, filtros, quadro kanban de rolagem lateral */
+:root{color-scheme:dark;--bg:#0d0f12;--panel:#15181d;--card:#1c2027;--line:#2a2f38;--ink:#eef0f3;--mute:#9aa1ac;--g:#4ce62e;--gd:#1f3d17;--red:#ff6b6b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+.brand{font-family:Saira,sans-serif;font-style:italic;font-weight:800;letter-spacing:.5px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;flex-wrap:wrap;align-items:center;gap:14px 24px;padding:18px max(4vw,16px);border-bottom:1px solid var(--line);background:linear-gradient(180deg,#14181e,var(--bg))}
+.logo{display:flex;align-items:baseline;gap:6px;font-size:30px;line-height:1}
+.logo .gm{color:#d9dde3}.logo .fl{color:var(--g)}
+.logo small{font:600 13px Inter,sans-serif;color:var(--mute);font-style:normal;margin-left:10px}
+.status{font-size:13px;color:var(--mute);margin-left:auto}
+.btn{border:0;border-radius:10px;padding:0 18px;min-height:44px;font-weight:600}
+.btn.pri{background:var(--g);color:#0b1408}.btn.pri:hover{background:#6af04f}
+.btn.ghost{background:var(--card);border:1px solid var(--line)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:18px max(4vw,16px) 0}
+.st{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.st b{display:block;font:800 30px/1.1 Saira,sans-serif;font-style:italic;white-space:nowrap}
+.st span{font-size:13px;color:var(--mute)}
+.st.hl b{color:var(--g)}
+@media(max-width:700px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.st b{font-size:24px}}
+.tools{display:flex;flex-wrap:wrap;gap:10px;padding:16px max(4vw,16px)}
+.tools input,.tools select{background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px;font-size:16px}
+.tools input{flex:1 1 220px}
+</style>
+<header>
+  <div class="logo brand"><span class="gm">GM</span><span class="fl">FILM</span><small>CRM de leads</small></div>
+  <button class="btn pri" id="add">+ Novo lead</button>
+  <span class="status" id="status">Carregando…</span>
+</header>
+<section class="stats" aria-label="Resumo do mês">
+  <div class="st"><b id="sLeads">0</b><span>Leads no mês</span></div>
+  <div class="st"><b id="sAg">0</b><span>Agendados</span></div>
+  <div class="st hl"><b id="sFat">R$ 0</b><span>Faturado no mês</span></div>
+  <div class="st"><b id="sConv">0%</b><span>Conversão no mês</span></div>
+</section>
+<div class="tools">
+  <input id="q" type="search" placeholder="Buscar por nome, telefone ou carro" aria-label="Buscar">
+  <select id="fP" aria-label="Filtrar por película"><option value="">Todas as películas</option></select>
+  <select id="fO" aria-label="Filtrar por origem"><option value="">Todas as origens</option></select>
+</div>
+
+<style>
+.board{display:flex;gap:14px;overflow-x:auto;padding:0 max(4vw,16px) 28px;scroll-snap-type:x mandatory}
+.col{flex:0 0 290px;scroll-snap-align:start;background:var(--panel);border:1px solid var(--line);border-radius:16px;display:flex;flex-direction:column;max-height:calc(100vh - 80px)}
+.col.over{border-color:var(--g);background:#162016}
+.ch{display:flex;align-items:center;gap:8px;padding:14px 14px 10px;font:700 15px Saira,sans-serif;text-transform:uppercase;letter-spacing:.4px}
+.dot{width:10px;height:10px;border-radius:50%}
+.ch .n{margin-left:auto;font:600 13px Inter;color:var(--mute);background:var(--card);border-radius:999px;padding:2px 10px}
+.ch .sum{display:block;font:500 12px Inter;color:var(--mute);text-transform:none;letter-spacing:0}
+.cards{padding:4px 10px 12px;display:flex;flex-direction:column;gap:10px;overflow-y:auto}
+.cd{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;cursor:grab}
+.cd:hover{border-color:#3c4350}
+.cd h3{margin:0 0 2px;font-size:16px}
+.cd .car{color:var(--mute);font-size:13px}
+.tag{display:inline-block;margin-top:8px;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--gd);color:var(--g)}
+.price{float:right;margin-top:6px;font:800 17px Saira,sans-serif;font-style:italic;white-space:nowrap}
+.when{display:block;margin-top:8px;font-size:12px;color:#c8f5bd}
+.row{display:flex;gap:6px;margin-top:10px}
+.row a,.row button,.row select{flex:1;min-height:36px;border-radius:8px;border:1px solid var(--line);background:#232831;font-size:13px;text-decoration:none;color:var(--ink);display:flex;align-items:center;justify-content:center}
+.row a{color:var(--g)}
+.empty{color:var(--mute);font-size:13px;text-align:center;padding:18px 6px;border:1px dashed var(--line);border-radius:12px}
+</style>
+<main class="board" id="board" aria-label="Funil de vendas"></main>
+
+<style>
+dialog{border:1px solid var(--line);border-radius:18px;background:var(--panel);color:var(--ink);padding:0;width:min(560px,94vw)}
+dialog::backdrop{background:rgba(0,0,0,.65)}
+form{padding:22px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+form h2{grid-column:1/-1;margin:0;font:800 26px Saira,sans-serif;font-style:italic}
+label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--mute)}
+label.full{grid-column:1/-1}
+form input,form select,form textarea{background:var(--bg);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:8px 12px;font-size:16px;color:var(--ink)}
+textarea{min-height:80px;resize:vertical}
+.acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
+.acts .del{margin-right:auto;background:transparent;border:1px solid #5a2a2a;color:var(--red)}
+@media(max-width:520px){form{grid-template-columns:minmax(0,1fr)}}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--g);color:#0b1408;font-weight:600;padding:10px 18px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+</style>
+<dialog id="dlg">
+  <form id="f">
+    <h2 id="fT">Novo lead</h2>
+    <label class="full">Nome do cliente<input name="nome" required autocomplete="off"></label>
+    <label>WhatsApp<input name="tel" inputmode="tel" placeholder="83 99999-9999"></label>
+    <label>Carro (modelo e ano)<input name="carro" placeholder="Ex.: BYD Song Plus 2025"></label>
+    <label>Película<select name="pel" id="pel"></select></label>
+    <label>Valor (R$)<input name="valor" type="number" min="0" step="10" inputmode="decimal"></label>
+    <label>Origem<select name="origem" id="ori"></select></label>
+    <label>Etapa<select name="etapa" id="eta"></select></label>
+    <label class="full">Agendamento<input name="agenda" type="datetime-local"></label>
+    <label class="full">Observações<textarea name="obs" placeholder="Ex.: quer só laterais e traseiro, pediu desconto à vista"></textarea></label>
+    <div class="acts">
+      <button type="button" class="btn del" id="del">Excluir</button>
+      <button type="button" class="btn ghost" id="cancel">Cancelar</button>
+      <button type="submit" class="btn pri">Salvar</button>
+    </div>
+  </form>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const ETAPAS=[["novo","Novo lead","#8ab4ff"],["contato","Em contato","#ffd166"],["orcamento","Orçamento enviado","#c792ea"],["agendado","Agendado","#4ce62e"],["concluido","Concluído","#2ec4b6"],["perdido","Perdido","#ff6b6b"]];
+const PELS=[["Profissional",250],["Carbon",350],["Nano Carbon",450],["Premium",850],["Outro serviço",0]];
+const ORIGENS=["Anúncio Meta","Instagram","WhatsApp direto","Indicação","Passou na loja","Google","Outro"];
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const brl=n=>"R$ "+Math.round(Number(n)||0).toLocaleString("pt-BR");
+let leads=[],db=null,local=false,editId=null;
+const opt=(arr,sel)=>arr.map(a=>`<option value="${esc(a)}">${esc(a)}</option>`).join("");
+$("#pel").innerHTML=opt(PELS.map(p=>p[0]));$("#ori").innerHTML=opt(ORIGENS);
+$("#eta").innerHTML=ETAPAS.map(e=>`<option value="${e[0]}">${e[1]}</option>`).join("");
+$("#fP").innerHTML+=opt(PELS.map(p=>p[0]));$("#fO").innerHTML+=opt(ORIGENS);
+const toast=m=>{const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("on"),1800)};
+const setStatus=m=>$("#status").textContent=m;
+
+function stats(){
+  const now=new Date(),m=now.getMonth(),y=now.getFullYear();
+  const inM=l=>{const d=new Date(l.criado||0);return d.getMonth()===m&&d.getFullYear()===y};
+  const mes=leads.filter(inM);
+  const conc=leads.filter(l=>l.etapa==="concluido"&&(()=>{const d=new Date(l.fechado||l.criado||0);return d.getMonth()===m&&d.getFullYear()===y})());
+  $("#sLeads").textContent=mes.length;
+  $("#sAg").textContent=leads.filter(l=>l.etapa==="agendado").length;
+  $("#sFat").textContent=brl(conc.reduce((s,l)=>s+(Number(l.valor)||0),0));
+  $("#sConv").textContent=(mes.length?Math.round(mes.filter(l=>l.etapa==="concluido").length/mes.length*100):0)+"%";
+}
+function fmtAg(v){if(!v)return"";const d=new Date(v);if(isNaN(d))return"";return d.toLocaleDateString("pt-BR",{weekday:"short",day:"2-digit",month:"2-digit"})+" às "+d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}
+function wa(t){const n=String(t||"").replace(/\D/g,"");if(n.length<10)return"";return"https://wa.me/"+(n.startsWith("55")?n:"55"+n)}
+function render(){
+  const q=$("#q").value.trim().toLowerCase(),fp=$("#fP").value,fo=$("#fO").value;
+  const vis=leads.filter(l=>(!fp||l.pel===fp)&&(!fo||l.origem===fo)&&(!q||[l.nome,l.tel,l.carro].join(" ").toLowerCase().includes(q)));
+  $("#board").innerHTML=ETAPAS.map(([id,nome,cor])=>{
+    const ls=vis.filter(l=>(l.etapa||"novo")===id).sort((a,b)=>id==="agendado"?String(a.agenda||"z").localeCompare(String(b.agenda||"z")):(b.criado||0)-(a.criado||0));
+    const tot=ls.reduce((s,l)=>s+(Number(l.valor)||0),0);
+    return `<section class="col" data-e="${id}" aria-label="${nome}"><div class="ch"><span class="dot" style="background:${cor}"></span><div>${nome}<span class="sum">${brl(tot)}</span></div><span class="n">${ls.length}</span></div><div class="cards">${ls.length?ls.map(card).join(""):'<div class="empty">Arraste um lead pra cá</div>'}</div></section>`}).join("");
+  stats();
+}
+function card(l){
+  const w=wa(l.tel),ag=fmtAg(l.agenda);
+  return `<article class="cd" draggable="true" data-id="${esc(l.id)}"><span class="price">${brl(l.valor)}</span><h3>${esc(l.nome)}</h3><div class="car">${esc(l.carro||"Carro não informado")}</div><span class="tag">${esc(l.pel||"—")}</span>${ag?`<span class="when">Agenda: ${esc(ag)}</span>`:""}<div class="row">${w?`<a href="${w}" target="_blank" rel="noopener">WhatsApp</a>`:""}<button data-ed="${esc(l.id)}">Editar</button><select data-mv="${esc(l.id)}" aria-label="Mover etapa">${ETAPAS.map(e=>`<option value="${e[0]}"${e[0]===l.etapa?" selected":""}>${e[1]}</option>`).join("")}</select></div></article>`;
+}
+async function save(l){
+  const i=leads.findIndex(x=>x.id===l.id);if(i>=0)leads[i]=l;else leads.push(l);render();
+  if(db){try{await db.collection("leads").doc(l.id).set(l)}catch(e){toast("Não foi possível salvar: "+(e.message||"sem permissão"))}}
+  else{try{localStorage.setItem("gmfilm_leads",JSON.stringify(leads))}catch(e){}}
+}
+async function remove(id){
+  leads=leads.filter(l=>l.id!==id);render();
+  if(db){try{await db.collection("leads").doc(id).delete()}catch(e){toast("Não foi possível excluir")}}
+  else{try{localStorage.setItem("gmfilm_leads",JSON.stringify(leads))}catch(e){}}
+}
+function move(id,etapa){const l=leads.find(x=>x.id===id);if(!l||l.etapa===etapa)return;const n={...l,etapa};if(etapa==="concluido")n.fechado=Date.now();save(n);toast("Movido para "+ETAPAS.find(e=>e[0]===etapa)[1])}
+function open(l){
+  editId=l?l.id:null;const f=$("#f");f.reset();$("#fT").textContent=l?"Editar lead":"Novo lead";$("#del").style.display=l?"":"none";
+  const v=l||{pel:"Carbon",valor:350,origem:"Anúncio Meta",etapa:"novo"};
+  for(const k of["nome","tel","carro","pel","valor","origem","etapa","agenda","obs"])if(f.elements[k])f.elements[k].value=v[k]??"";
+  $("#dlg").showModal();f.elements.nome.focus();
+}
+$("#pel").addEventListener("change",e=>{const p=PELS.find(p=>p[0]===e.target.value);if(p&&p[1])$("#f").elements.valor.value=p[1]});
+$("#f").addEventListener("submit",e=>{e.preventDefault();const f=e.target,old=leads.find(x=>x.id===editId);
+  const l={...(old||{id:"l"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),criado:Date.now()})};
+  for(const k of["nome","tel","carro","pel","origem","etapa","agenda","obs"])l[k]=f.elements[k].value.trim();
+  l.valor=Number(f.elements.valor.value)||0;if(l.etapa==="concluido"&&!l.fechado)l.fechado=Date.now();
+  save(l);$("#dlg").close();toast(old?"Lead atualizado":"Lead cadastrado")});
+$("#cancel").addEventListener("click",()=>$("#dlg").close());
+$("#del").addEventListener("click",()=>{if(!editId)return;const b=$("#del");if(b.dataset.c){remove(editId);$("#dlg").close();toast("Lead excluído");delete b.dataset.c;b.textContent="Excluir"}else{b.dataset.c=1;b.textContent="Confirmar exclusão"}});
+$("#dlg").addEventListener("close",()=>{const b=$("#del");delete b.dataset.c;b.textContent="Excluir"});
+$("#add").addEventListener("click",()=>open(null));
+for(const s of["#q","#fP","#fO"])$(s).addEventListener("input",render);
+const B=$("#board");
+B.addEventListener("click",e=>{const ed=e.target.closest("[data-ed]");if(ed)open(leads.find(l=>l.id===ed.dataset.ed))});
+B.addEventListener("change",e=>{const s=e.target.closest("[data-mv]");if(s)move(s.dataset.mv,s.value)});
+B.addEventListener("dragstart",e=>{const c=e.target.closest(".cd");if(c)e.dataTransfer.setData("text/plain",c.dataset.id)});
+B.addEventListener("dragover",e=>{const c=e.target.closest(".col");if(c){e.preventDefault();c.classList.add("over")}});
+B.addEventListener("dragleave",e=>{const c=e.target.closest(".col");if(c&&!c.contains(e.relatedTarget))c.classList.remove("over")});
+B.addEventListener("drop",e=>{const c=e.target.closest(".col");if(!c)return;e.preventDefault();c.classList.remove("over");move(e.dataTransfer.getData("text/plain"),c.dataset.e)});
+render();
+function useLocal(msg){local=true;try{leads=JSON.parse(localStorage.getItem("gmfilm_leads")||"[]")}catch(e){leads=[]}render();setStatus(msg)}
+const timer=setTimeout(()=>{if(!db)useLocal("Modo offline: salvo só neste aparelho")},10000);
+if(!window.claude){clearTimeout(timer);useLocal("Salvo neste aparelho")}
+else claude.use("db").then(d=>{
+  if(!d){clearTimeout(timer);useLocal("Modo offline: salvo só neste aparelho");return}
+  db=d;clearTimeout(timer);setStatus("Conectando…");
+  db.collection("leads").onSnapshot(snap=>{leads=snap.docs.map(s=>({...s.data()}));render();setStatus(leads.length+" leads · sincronizado com a equipe")},err=>setStatus("Sem acesso aos dados: peça acesso de edição"));
+}).catch(()=>{clearTimeout(timer);useLocal("Modo offline: salvo só neste aparelho")});
+}
+</script>
+</body>
+</html>
